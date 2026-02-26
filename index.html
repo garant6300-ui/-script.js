@@ -1,0 +1,116 @@
+// script.js
+// 日期限制
+const today = new Date();
+const year = today.getFullYear();
+const minDate = today.toISOString().split("T")[0];
+const maxDate = year + "-12-31";
+
+const dateInput = document.getElementById("serviceDate");
+if(dateInput){
+    dateInput.min = minDate;
+    dateInput.max = maxDate;
+}
+
+// 跨年自動清空
+if(localStorage.getItem("year") != year){
+    localStorage.clear();
+    localStorage.setItem("year", year);
+}
+
+// 總時數
+let total = parseFloat(localStorage.getItem("totalHours")) || 0;
+if(document.getElementById("totalHours")) updateTotal();
+
+// 計算時數
+function calculateHours(){
+    const start = document.getElementById("startTime").value;
+    const end = document.getElementById("endTime").value;
+    if(start && end){
+        const s=new Date("1970-01-01T"+start);
+        const e=new Date("1970-01-01T"+end);
+        const diff=(e-s)/1000/60/60;
+        if(diff>0){
+            document.getElementById("result").innerText="本次服務時數："+diff.toFixed(1)+" 小時";
+            document.getElementById("warning").innerText=(diff>8?"⚠ 單日不可超過8小時":"");
+        }
+    }
+}
+
+// 儲存紀錄
+function saveRecord(){
+    const name=document.getElementById("name").value;
+    const date=document.getElementById("serviceDate").value;
+    const start=document.getElementById("startTime").value;
+    const end=document.getElementById("endTime").value;
+    const type=document.getElementById("serviceType").value;
+    const diff=(new Date("1970-01-01T"+end)-new Date("1970-01-01T"+start))/1000/60/60;
+
+    if(localStorage.getItem(date)){
+        alert("⚠ 此日期已登記過！");
+        return;
+    }
+    if(diff <= 0 || diff > 8){
+        alert("⚠ 時數錯誤");
+        return;
+    }
+
+    const record={name,date,start,end,type,hours:diff};
+    localStorage.setItem(date,JSON.stringify(record));
+    total += diff;
+    localStorage.setItem("totalHours", total);
+    updateTotal();
+    alert("登記成功！");
+}
+
+// 更新總時數
+function updateTotal(){
+    if(document.getElementById("totalHours"))
+        document.getElementById("totalHours").innerText="目前總時數："+total.toFixed(1)+" 小時";
+}
+
+// 管理員登入
+function login(){
+    const user=document.getElementById("adminUser").value;
+    const pass=document.getElementById("adminPass").value;
+    if(user==="admin" && pass==="123456"){
+        document.getElementById("loginDiv").style.display="none";
+        document.getElementById("adminPanel").style.display="block";
+        loadRecords();
+    } else{
+        document.getElementById("loginMsg").innerText="帳號或密碼錯誤";
+    }
+}
+
+function logout(){
+    document.getElementById("loginDiv").style.display="block";
+    document.getElementById("adminPanel").style.display="none";
+}
+
+function loadRecords(){
+    const table=document.getElementById("recordTable");
+    if(!table) return;
+    const total=parseFloat(localStorage.getItem("totalHours"))||0;
+    document.getElementById("totalAdmin").innerText="總時數："+total.toFixed(1)+" 小時";
+
+    for(let key in localStorage){
+        if(key==="totalHours"||key==="year") continue;
+        const r=JSON.parse(localStorage.getItem(key));
+        const row=table.insertRow();
+        row.insertCell(0).innerText=r.date;
+        row.insertCell(1).innerText=r.name;
+        row.insertCell(2).innerText=r.type;
+        row.insertCell(3).innerText=r.start;
+        row.insertCell(4).innerText=r.end;
+        row.insertCell(5).innerText=r.hours.toFixed(1);
+        const del=row.insertCell(6);
+        const btn=document.createElement("button");
+        btn.innerText="刪除";
+        btn.onclick=function(){
+            if(confirm("確定刪除？")){
+                localStorage.removeItem(r.date);
+                location.reload();
+            }
+        }
+        del.appendChild(btn);
+    }
+}
